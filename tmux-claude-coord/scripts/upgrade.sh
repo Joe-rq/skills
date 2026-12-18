@@ -8,7 +8,7 @@ usage() {
   默认 diff-only。--apply 时：
     worker.md 只含新增行才直接更新（旧文件备份为 worker.md.bak），否则落到 worker.md.new；
     coord.md 永不覆盖，更新落到 coord.md.new，由 succeed.sh 接班时生效；
-    coord.local.md / worker.local.md 永不创建、永不覆盖。
+    coord.local.md / worker.local.md 永不创建、永不覆盖；policy.md 缺失才创建，已有不覆盖。
 EOF
   exit 2
 }
@@ -42,6 +42,7 @@ META="$STATE/workspace.md"
 grep -Fqx -- "- 项目根目录：$PROJECT" "$META" || fail 'workspace.md 与项目不匹配。'
 SESSION="$(aiw_meta_value 'tmux 工作区' "$META")"
 [ -n "$SESSION" ] || fail 'workspace.md 缺少 tmux 工作区。'
+[ "$SESSION" != aiw-global ] || fail '全局工作区不可应用项目模板。'
 aiw_load_coord_identity "$META"
 DATE="$(date +%Y-%m-%d)"
 WORKER='coord'
@@ -87,6 +88,18 @@ for role in worker coord; do
     fi
   fi
 done
+
+[ -f "$SKILL_DIR/templates/policy.md" ] || fail '技能模板缺失：policy.md'
+if [ -f "$STATE/policy.md" ]; then
+  printf '== policy.md：用户策略已存在，不比较、不覆盖\n'
+else
+  aiw_render_file "$SKILL_DIR/templates/policy.md" "$TMP/policy.md"
+  show_diff 'policy.md' "$STATE/policy.md" "$TMP/policy.md"
+  if [ "$APPLY" = '1' ]; then
+    cp "$TMP/policy.md" "$STATE/policy.md"
+    printf '  已创建 %s；后续不覆盖\n' "$STATE/policy.md"
+  fi
+fi
 
 if [ "$APPLY" = '0' ]; then
   printf '\n（diff-only，未写任何文件；确认后加 --apply）\n'

@@ -58,6 +58,7 @@ grep -Fqx -- "- tmux 工作区：$SESSION" "$META" || fail 'workspace.md 与工�
 [ -f "$STATE/coord.md" ] || fail 'coord 工作合同不存在。'
 tmux has-session -t "=$SESSION" 2>/dev/null || fail "tmux 工作区不存在：$SESSION。"
 aiw_load_coord_identity "$META"
+aiw_guard_coord_caller "$COORD_GEN" || exit 1
 NEW_GEN=$((COORD_GEN + 1))
 
 if [ -z "$NEW_WINDOW" ]; then
@@ -82,25 +83,31 @@ aiw_safe_name "$NEW_WINDOW" || fail '新窗口名只能含小写字母、数字�
 [ -n "$NEW_NAME" ] || NEW_NAME="$SESSION-$NEW_WINDOW"
 case "$NEW_NAME$MODEL" in *$'\n'*|*$'\r'*) fail '会话名与模型名不能含换行。' ;; esac
 
-# 接班上下文：handoff 的「下一步」章节原文。
-NEXT="$(awk '/^## 下一步/{flag=1; next} /^## /{flag=0} flag' "$HANDOFF")"
+# 接班上下文：唯一的机读当前下一步；旧格式仅在无歧义时兼容。
+NEXT="$(aiw_handoff_next "$HANDOFF")"
 [ -n "${NEXT//[[:space:]]/}" ] || NEXT='按 handoff 与 board.md 恢复上下文，等待用户交代下一步。'
 
 NONCE="$(date +%Y%m%d%H%M%S)-$$"
-BOOT="你是 ${NEW_NAME}，第 ${NEW_GEN} 代 coord，只负责协调，不亲自实现。先读 ${STATE}/coord.md、${STATE}/board.md、${STATE}/pending.md 和 ${HANDOFF}。保留 handoff 既有内容，把其中 AIW_READY 改为 ${NONCE}、AIW_STATUS 改为 ready。然后接着执行 handoff 中的「下一步」：
+BOOT="你是 ${NEW_NAME}，第 ${NEW_GEN} 代 coord，只负责协调，不亲自实现。先读 ${STATE}/coord.md、${STATE}/board.md、${STATE}/pending.md、${STATE}/policy.md 和 ${HANDOFF}。
+HANDOFF_PATH: ${HANDOFF}
+保留 handoff 既有内容，只把其中 AIW_READY 改为 ${NONCE}、AIW_STATUS 改为 ready、AIW_COORD_GENERATION 改为 ${NEW_GEN}、AIW_ATTEMPT_ID 改为 ${NONCE}，然后停下等待‘workspace 指针已切换’通知；在此之前不执行下一步、不操作共享状态。收到通知后先核对 workspace.md 当前会话名与代数，确认是 ${NEW_NAME} 第 ${NEW_GEN} 代，再执行 handoff 的当前下一步：
 ${NEXT}
-旧 coord 窗口保留作证据，不要 kill、不要改名，不要重复执行已完成事项。不要创建 worker，除非下一步明确要求。完成后只回复：接班就位，已恢复上下文。"
+旧 coord 窗口保留作证据，不要 kill、不要改名，不要重复执行已完成事项。本次接班恢复阶段不自动创建 worker；下一步明确包含派工时按合同执行，后续新指令另行处理。完成 ready 握手后只回复：接班握手完成，等待指针切换。"
 if [ -f "$STATE/coord.md.new" ]; then
   aiw_load_prompt "$STATE/coord.md.new" "$STATE/coord.local.md"
 else
   aiw_load_prompt "$STATE/coord.md" "$STATE/coord.local.md"
 fi
-printf -v CLAUDE_CMD 'exec claude --name %q --append-system-prompt %q' "$NEW_NAME" "$AIW_PROMPT"
+aiw_prepare_launch "$STATE" "coord-$NONCE" "$AIW_PROMPT" "$BOOT"
+ROLE=coord
+if [ "$SESSION" = aiw-global ]; then ROLE=global; fi
+printf -v CLAUDE_CMD 'exec env AIW_ROLE=%q AIW_COORD_GENERATION=%q claude --name %q --append-system-prompt "$(cat %q)"' \
+  "$ROLE" "$NEW_GEN" "$NEW_NAME" "$AIW_SYSTEM_FILE"
 if [ -n "$MODEL" ]; then
   printf -v EXTRA ' --model %q' "$MODEL"
   CLAUDE_CMD="$CLAUDE_CMD$EXTRA"
 fi
-printf -v EXTRA ' %q' "$BOOT"
+printf -v EXTRA ' "$(cat %q)"' "$AIW_BOOT_FILE"
 CLAUDE_CMD="$CLAUDE_CMD$EXTRA"
 
 printf '▸ 启动接班 coord %s:%s（旧窗口 %s 保留，不切换焦点）\n' "$SESSION" "$NEW_WINDOW" "$COORD_WINDOW"
@@ -118,6 +125,7 @@ elif [ "$wait_rc" != '0' ]; then
   aiw_show_pane "$NEW_ID" "$NEW_WINDOW"
   fail "接班 coord 未在 ${TIMEOUT} 秒内完成 ready 握手；窗口已保留，workspace.md 指针未改。"
 fi
+aiw_start_is_claude "$(aiw_start_command "$NEW_ID")" || fail '验证失败：接班窗格启动命令不是 Claude；workspace.md 指针未改。'
 
 # 握手成功后才切换身份与合同，避免半失败状态。
 if [ -f "$STATE/coord.md.new" ]; then
@@ -139,5 +147,11 @@ cat <<EOF
   新 coord：${SESSION}:${NEW_WINDOW}（第 ${NEW_GEN} 代，会话名 ${NEW_NAME}）
   旧 coord：${SESSION}:${COORD_WINDOW} 保留未动；确认接班正常后可由用户决定是否清理
   workspace.md：coord 窗口 / 会话名 / 代数已更新
-  验证：新窗口存活 + exec claude + 本次 nonce ready 握手
+  验证：新窗口存活 + Claude 启动命令 + 本次 nonce ready 握手
+
+旧 coord 收尾：
+  先通知 ${NEW_NAME}：“workspace.md 指针已切换到第 ${NEW_GEN} 代。请核对当前会话名与代数，再恢复 handoff 的当前下一步。”
+  再按 board.md 的 Worker 登记，向每个在役 worker 最后执行一次改报广播（没有在役 worker 就跳过）：
+  “coord 已换班为 ${NEW_NAME}（第 ${NEW_GEN} 代，窗口 ${SESSION}:${NEW_WINDOW}）。后续进度、完成、阻塞和资源申请改报 ${NEW_NAME}；关键状态仍写自己的 handoff。请核对 workspace.md 当前 coord 指针，再回复‘已改报 ${NEW_NAME}’。”
+  广播后旧 coord 立即进入 retired：只向 ${NEW_NAME} 转发遗留消息，不再派活、验收、写共享状态或操作资源名额。
 EOF

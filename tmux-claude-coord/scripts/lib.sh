@@ -10,11 +10,11 @@ aiw_safe_name() {
   [ "${#1}" -le 32 ]
 }
 
-# 模板渲染。调用前设置全局 PROJECT/SESSION/COORD_NAME/SKILL_DIR/DATE/WORKER/BRIEF。
+# 模板渲染。调用前设置全局 PROJECT/SESSION/COORD_NAME/COORD_GEN/SKILL_DIR/DATE/WORKER/BRIEF/TASK_ID/ATTEMPT_ID。
 aiw_render_file() {
   local tpl="$1" out="$2" c k v
   c="$(cat "$tpl")"
-  for k in PROJECT SESSION COORD_NAME SKILL_DIR DATE WORKER BRIEF; do
+  for k in PROJECT SESSION COORD_NAME COORD_GEN SKILL_DIR DATE WORKER BRIEF TASK_ID ATTEMPT_ID; do
     eval "v=\"\${$k-}\""
     c="${c//"{{$k}}"/$v}"
   done
@@ -62,6 +62,74 @@ aiw_show_pane() { # <window-id> <标题>
   printf '%s\n' "--- $2 窗格末尾（仅用于诊断） ---" >&2
   tmux capture-pane -p -t "$1" 2>/dev/null | tail -n 30 >&2 || true
   printf '%s\n' '--- 保留现场，不自动清理 ---' >&2
+}
+
+# 新版通过 env 注入角色/代际，再 exec claude；复用时也接受旧版 exec claude。
+aiw_start_is_claude() {
+  case "$1" in
+    exec\ claude\ *|exec\ env\ *claude\ *) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# 有进程身份时执行 fencing；入口会话没有 AIW_* 环境，仍可直接运维。
+aiw_guard_coord_caller() { # <当前 coord 代数>
+  if [ "${AIW_ROLE:-}" = 'worker' ]; then
+    printf 'tmux-claude-coord: worker 不得调用 coord 协调入口。\n' >&2
+    return 1
+  fi
+  if [ -n "${AIW_COORD_GENERATION:-}" ] && [ "$AIW_COORD_GENERATION" != "$1" ]; then
+    printf 'tmux-claude-coord: 旧代 coord（第 %s 代）不得操作当前第 %s 代工作区。\n' \
+      "$AIW_COORD_GENERATION" "$1" >&2
+    return 1
+  fi
+}
+
+# prompt / BOOT 落文件，tmux 命令只传文件路径，避免长中文经 %q 膨胀。
+aiw_prepare_launch() { # <state> <安全文件前缀> <system-prompt> <boot>
+  local dir="$1/launch" stem="$2"
+  mkdir -p "$dir"
+  AIW_SYSTEM_FILE="$dir/$stem-system.md"
+  AIW_BOOT_FILE="$dir/$stem-boot.md"
+  printf '%s\n' "$3" > "$AIW_SYSTEM_FILE"
+  printf '%s\n' "$4" > "$AIW_BOOT_FILE"
+}
+
+# 读取唯一的机读当前下一步。旧格式只在下一步标题无歧义时兼容。
+aiw_handoff_next() { # <handoff>；stdout 为下一步，错误返回 1
+  local file="$1" begins ends headings
+  begins="$(grep -c '^AIW_NEXT_BEGIN[[:space:]]*$' "$file" || true)"
+  ends="$(grep -c '^AIW_NEXT_END[[:space:]]*$' "$file" || true)"
+  if [ "$begins" != '0' ] || [ "$ends" != '0' ]; then
+    if [ "$begins" != '1' ] || [ "$ends" != '1' ]; then
+      printf 'tmux-claude-coord: handoff 必须且只能有一对 AIW_NEXT_BEGIN / AIW_NEXT_END；请先修正当前下一步，不猜测。\n' >&2
+      return 1
+    fi
+    if ! awk '
+      /^AIW_NEXT_BEGIN[[:space:]]*$/ { if (seen || ended || active) bad=1; seen++; active=1; next }
+      /^AIW_NEXT_END[[:space:]]*$/ { if (!active || ended) bad=1; active=0; ended++; next }
+      active { print }
+      END { if (bad || seen != 1 || ended != 1 || active) exit 1 }
+    ' "$file"; then
+      printf 'tmux-claude-coord: AIW_NEXT_BEGIN / AIW_NEXT_END 顺序或嵌套无效；请先修正。\n' >&2
+      return 1
+    fi
+    return 0
+  fi
+
+  headings="$(grep -c '^#\{2,6\}[[:space:]]*下一步' "$file" || true)"
+  if [ "$headings" -gt 1 ]; then
+    printf 'tmux-claude-coord: 旧 handoff 含多个「下一步」，无法判断当前任务；请用一对 AIW_NEXT_BEGIN / AIW_NEXT_END 包住唯一下一步后重试。\n' >&2
+    return 1
+  fi
+  if [ "$headings" = '1' ]; then
+    printf 'tmux-claude-coord: 使用旧格式唯一「下一步」；下次更新请迁移到 AIW_NEXT_BEGIN / AIW_NEXT_END。\n' >&2
+    awk '
+      /^#{2,6}[[:space:]]*下一步/ { active=1; next }
+      active && /^#{2,6}[[:space:]]/ { exit }
+      active { print }
+    ' "$file"
+  fi
 }
 
 # 组装 system prompt：合同 + 可选项目私有条款（local 永不随升级覆盖）。
