@@ -48,7 +48,7 @@ BRIEF='初始化'
 TASK_ID='coord'
 ATTEMPT_ID='none'
 
-for tpl in coord worker workspace board pending brief handoff policy; do
+for tpl in coord worker workspace board board-pointer pending brief handoff policy; do
   [ -f "$SKILL_DIR/templates/$tpl.md" ] || fail "技能模板缺失：$SKILL_DIR/templates/$tpl.md"
 done
 [ ! -e "$STATE" ] || [ -d "$STATE" ] || fail ".aiw 已存在但不是目录：$STATE"
@@ -108,6 +108,8 @@ fi
 render worker.md "$STATE/worker.md"
 if [ "$SESSION" = aiw-global ]; then
   render global-board.md "$STATE/board.md"
+elif [ -f "$PROJECT/.42cog/intent.md" ]; then
+  render board-pointer.md "$STATE/board.md"
 else
   render board.md "$STATE/board.md"
 fi

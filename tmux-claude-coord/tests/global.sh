@@ -68,5 +68,7 @@ case_global() {
   printf '被改过\n' >> "$spec_src/CLAUDE.md"
   if bash "$SKILL/scripts/manifest.sh" check --project "$stree" > "$SB/drift.out" 2>&1; then bad '规约漂移应检出'; fi
   assert_contains "$SB/drift.out" 'FAILED' '漂移输出可见'
+  assert_contains "$stree/.aiw/board.md" 'state/board.md' 'aias 项目看板为指针'
+  assert_contains "$stree/.aiw/board.md" '## Worker 登记' '指针看板保留 worker 登记'
 }
 run_case 16 case_global

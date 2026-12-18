@@ -24,7 +24,7 @@
 
 ## 三、状态只落一套
 
-- `board.md`：Top4（最重要四件）+ Top3（次要多件中的三件）、worker 登记和重资源持有者。
+- `board.md`：Top4（最重要四件）+ Top3（次要多件中的三件）、worker 登记和重资源持有者。aias 项目（存在 `.42cog/intent.md`）时 `board.md` 只是指针，进度真相源是主仓 `state/board.md`（主仓路径看 `.aiw/source.txt`），不在指针文件里更新进度。
 - `pending.md`：需要用户拍板的问题，写清选项、推荐和阻塞项；攒起来集中问。
 - `policy.md`：用户确认的偏好、模型回退边界和意外矩阵；只增不改默认生成，升级不覆盖。
 - `handoffs/<worker>.md`：手上是什么、做到哪、证据、下一步、是否持有资源。顶部维护 `AIW_COORD_GENERATION` / `AIW_TASK_ID` / `AIW_ATTEMPT_ID`；当前下一步只放在一对 `AIW_NEXT_BEGIN` / `AIW_NEXT_END` 内，更新时替换块内内容，不再追加第二个当前块。历史记录可保留在块外。
