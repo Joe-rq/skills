@@ -5,8 +5,11 @@ set -euo pipefail
 usage() {
   cat >&2 <<'EOF'
 用法：spawn.sh --project DIR --session NAME --worker NAME --brief FILE [--worktree] [--model MODEL]
-               [--timeout 秒，默认 90] [--recheck]
+               [--timeout 秒，默认 90] [--recheck] [--allow-test 模块] [--allow-cmd 前缀]
   --recheck：不新建窗口、不覆盖 handoff，只补验既有 worker 的握手（用于上次超时后）。
+  --allow-test 模块 / --allow-cmd 前缀（均可重复）：启用强围栏。worker 只放行
+                    Read/Edit/Write/Glob/Grep、只读 git/pwd/ls 与声明的定向测试/命令前缀，
+                    其余 Bash 经 --allowedTools 拒绝。不加围栏参数时保持原行为。
 EOF
   exit 2
 }
@@ -28,6 +31,9 @@ MODEL=''
 USE_WORKTREE=0
 TIMEOUT=90
 RECHECK=0
+ALLOW_TESTS=''
+ALLOW_CMDS=''
+FENCE_ALLOWED=''
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --project) [ "$#" -ge 2 ] || usage; PROJECT_INPUT="$2"; shift 2 ;;
@@ -35,6 +41,18 @@ while [ "$#" -gt 0 ]; do
     --worker) [ "$#" -ge 2 ] || usage; WORKER="$2"; shift 2 ;;
     --brief) [ "$#" -ge 2 ] || usage; BRIEF_INPUT="$2"; shift 2 ;;
     --model) [ "$#" -ge 2 ] || usage; MODEL="$2"; shift 2 ;;
+    --allow-test)
+      [ "$#" -ge 2 ] || usage
+      if [[ ! $2 =~ ^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$ ]]; then
+        fail "--allow-test 必须是 Python 模块名（如 tests.test_cli）：$2"
+      fi
+      ALLOW_TESTS="${ALLOW_TESTS:+$ALLOW_TESTS
+}$2"; shift 2 ;;
+    --allow-cmd)
+      [ "$#" -ge 2 ] || usage
+      case "$2" in ''|'-'*|*$'\n'*|*$'\r'*) fail '--allow-cmd 必须是非空命令前缀且不能含换行。' ;; esac
+      ALLOW_CMDS="${ALLOW_CMDS:+$ALLOW_CMDS
+}$2"; shift 2 ;;
     --timeout)
       [ "$#" -ge 2 ] || usage
       case "$2" in ''|*[!0-9]*) fail '--timeout 必须是正整数秒。' ;; esac
@@ -98,6 +116,30 @@ else
   BOOT="你是 ${COORD_NAME} 的 worker ${WORKER}，task_id 是 ${TASK_ID}，attempt_id 是 ${ATTEMPT_ID}。先读 ${STATE}/worker.md、${STATE}/policy.md、${BRIEF} 和 ${HANDOFF}，并完整遵守 brief。
 HANDOFF_PATH: ${HANDOFF}
 保留 handoff 既有内容，把 AIW_READY 改为 ${NONCE}、AIW_STATUS 改为 working；向 ${COORD_NAME} 报到后再开始任务。不要直接联系用户。"
+  if [ -n "$ALLOW_TESTS$ALLOW_CMDS" ]; then
+    FENCE_ALLOWED='Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git rev-parse:*),Bash(pwd),Bash(ls:*)'
+    fence_note='基础工具 Read/Edit/Write/Glob/Grep 与只读 git/pwd/ls'
+    if [ -n "$ALLOW_TESTS" ]; then
+      while IFS= read -r mod; do
+        [ -n "$mod" ] || continue
+        FENCE_ALLOWED="$FENCE_ALLOWED,Bash(python3 -m unittest $mod:*)"
+        fence_note="${fence_note}；定向测试 python3 -m unittest $mod"
+      done <<EOF2
+$ALLOW_TESTS
+EOF2
+    fi
+    if [ -n "$ALLOW_CMDS" ]; then
+      while IFS= read -r cmd_prefix; do
+        [ -n "$cmd_prefix" ] || continue
+        FENCE_ALLOWED="$FENCE_ALLOWED,Bash($cmd_prefix:*)"
+        fence_note="${fence_note}；命令前缀 $cmd_prefix"
+      done <<EOF2
+$ALLOW_CMDS
+EOF2
+    fi
+    BOOT="$BOOT
+工具围栏已启用（启动参数 --tools/--allowedTools）：只允许 ${fence_note}。其余 Bash 会被拒绝；确需扩围请回 coord 改派，不要绕过。"
+  fi
   aiw_load_prompt "$STATE/worker.md" "$STATE/worker.local.md"
   aiw_prepare_launch "$STATE" "worker-$WORKER-$NONCE" "$AIW_PROMPT" "$BOOT"
   printf -v CLAUDE_CMD 'exec env -u AIW_COORD_GENERATION AIW_ROLE=worker AIW_TASK_ID=%q AIW_ATTEMPT_ID=%q claude --name %q --append-system-prompt "$(cat %q)"' \
@@ -108,6 +150,10 @@ HANDOFF_PATH: ${HANDOFF}
   fi
   if [ -n "$MODEL" ]; then
     printf -v EXTRA ' --model %q' "$MODEL"
+    CLAUDE_CMD="$CLAUDE_CMD$EXTRA"
+  fi
+  if [ -n "$FENCE_ALLOWED" ]; then
+    printf -v EXTRA ' --tools %q --allowedTools %q' 'Read,Edit,Write,Glob,Grep,Bash' "$FENCE_ALLOWED"
     CLAUDE_CMD="$CLAUDE_CMD$EXTRA"
   fi
   printf -v EXTRA ' "$(cat %q)"' "$AIW_BOOT_FILE"
@@ -148,6 +194,7 @@ cat <<EOF
   brief：$BRIEF
   handoff：$HANDOFF
   worktree：$([ "$USE_WORKTREE" = '1' ] && printf '启用' || printf '未启用')
+  工具围栏：$([ -n "$FENCE_ALLOWED" ] && printf '启用（--tools/--allowedTools）' || printf '未启用')
   验证：window + Claude 启动命令与存活 + ready 握手（$([ "$RECHECK" = '1' ] && printf '补验' || printf '本次 nonce')）
 
 coord 现在可以更新 board.md，并等待 worker 的实际任务报告。

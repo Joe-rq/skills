@@ -586,6 +586,34 @@ case_policy() {
   assert_contains "$PROJECT/.aiw/policy.md" '用户补充：fallback_model' '重跑 init 不覆盖用户策略'
 }
 
+# ── 用例 17：spawn 强围栏 ────────────────────────────────────────
+case_fence() {
+  new_project proj
+  if ! init_skill; then bad '首次 init'; return; fi
+  printf '# brief\n' > "$PROJECT/.aiw/briefs/fw1.md"
+  if "$TEST_BASH" "$SKILL/scripts/spawn.sh" --project "$PROJECT" --session aiw \
+      --worker fw1 --brief "$PROJECT/.aiw/briefs/fw1.md" \
+      --allow-test tests.test_cli --allow-test tests.test_jobs \
+      --allow-cmd "python3 -m py_compile" --timeout 6 > "$SB/fence.out" 2>&1; then
+    ok '围栏 worker 启动'
+  else
+    cat "$SB/fence.out"; bad '围栏 worker 启动'; return
+  fi
+  assert_contains "$SB/argv.log" '--tools Read,Edit,Write,Glob,Grep,Bash' '工具集收敛到围栏清单'
+  assert_contains "$SB/argv.log" 'Bash(python3 -m unittest tests.test_cli:*)' '放行声明的定向测试'
+  assert_contains "$SB/argv.log" 'Bash(python3 -m unittest tests.test_jobs:*)' '放行第二个定向测试'
+  assert_contains "$SB/argv.log" 'Bash(python3 -m py_compile:*)' '放行声明的命令前缀'
+  assert_contains "$SB/fence.out" '工具围栏：启用' '启动报告声明围栏启用'
+  printf '# brief\n' > "$PROJECT/.aiw/briefs/fw2.md"
+  if "$TEST_BASH" "$SKILL/scripts/spawn.sh" --project "$PROJECT" --session aiw \
+      --worker fw2 --brief "$PROJECT/.aiw/briefs/fw2.md" --allow-test 'bad-module!' > "$SB/fence-bad.out" 2>&1; then
+    bad '非法模块名应拒绝'
+  else
+    ok '非法模块名应拒绝'
+  fi
+  check '非法模块不建窗口' test -z "$(aiw_window_id aiw fw2)"
+}
+
 run_case 1 case_amp
 run_case 2 case_exact_session
 run_case 3 case_reuse_reference
@@ -601,6 +629,7 @@ run_case 12 case_heavy_lock
 run_case 13 case_doctor
 run_case 14 case_migrate_handoff
 run_case 15 case_policy
+run_case 17 case_fence
 . "$HERE/global.sh"
 
 say ''
