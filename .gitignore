@@ -32,3 +32,6 @@ logs/
 
 # Test files (temporary)
 test-mermaid-skill.ts
+
+# tmux-claude-coord test sandboxes
+tmux-claude-coord/tests/.e2e-real.*/

@@ -11,7 +11,9 @@
 | **git-collaboration** | Git 协作工作流专家技能，覆盖 Fork + Feature Branch + Pull Request 模式 | 中文 | ✅ Fork + Feature Branch + PR 标准流程<br>✅ 7 步标准工作流 + 提交规范<br>✅ 7 个常见问题速查<br>✅ 分支管理 + 协作最佳实践 |
 | **mermaid-ascii-renderer** | beautiful-mermaid ASCII/Unicode 渲染系统完整指南 | 中文 | ✅ 支持 5 种图表类型<br>✅ 详细的 API 文档<br>✅ 故障排查决策树<br>✅ 扩展开发指南 |
 | **ppt-methodology-coach** | PPT 内容优先方法论：先内容后设计的六阶段引导式工作流 | 中文 | ✅ 六阶段递进（定目的→文字稿→定风格→素材→输出）<br>✅ 理解型/说服型二分 + 结构风格对照<br>✅ 每阶段退出标准与用户确认门禁<br>✅ 附三审检查清单 |
-| **tmux-claude-coord** | 多 Claude Code 会话协调：一键建 tmux 工作区与 coord 大总管，配套派活、交接、看板与重资源互斥规约 | 中文 | ✅ 初始化后做真实 ready 握手，不只建窗口<br>✅ coord 只协调不代写，worker 独立 worktree<br>✅ 全机重活锁 + 待定清单 + Top4+Top3 看板<br>✅ 失败保留现场，不冒认成功 |
+| **tmux-claude-coord** | 全局项目大总管，统一接入多个项目并跟踪各项目会话 | 中文 | 独立工作树、跨项目优先级、就绪握手、换班与全局巡检 |
+| **coord-ops** | 可选运行恢复层：429 退避、外部只读 watchdog、带 decision/attempt 的 ready queue | 中文 | ✅ 到期只给恢复候选，不自动重启/换模型<br>✅ 一次性或显式前台巡查，不装守护进程<br>✅ 队列不自动派工，ack 绑定真实 ready 握手 |
+| **coord-meta** | 可选跨项目经营层：全局优先级、版本化决策、证据账、经营日报与显式 webhook | 中文 | ✅ 按交付/介入/恢复/成本衡量，不看在线时长<br>✅ 证据事件带 SHA-256 且幂等<br>✅ webhook 绑定报告 SHA，测试不发真实请求 |
 
 ## 快速开始
 
@@ -29,7 +31,10 @@ npx skills add joe/skills --skill adaptive-team-research
 npx skills add joe/skills --skill mermaid-ascii-renderer
 npx skills add joe/skills --skill git-collaboration
 npx skills add joe/skills --skill ppt-methodology-coach
+# 全局大总管需要同时安装以下三项
 npx skills add joe/skills --skill tmux-claude-coord
+npx skills add joe/skills --skill coord-ops
+npx skills add joe/skills --skill coord-meta
 ```
 
 **方式二：42plugin 安装**
@@ -59,7 +64,9 @@ xcopy <skill-name> %USERPROFILE%\.claude\skills\ /E /I
 - 测试 `product-opportunity-research`: "帮我做一个深度研究，主题是智能家居安全产品的市场机会"
 - 测试 `git-collaboration`: "帮我创建一个功能分支并提交代码"
 - 测试 `ppt-methodology-coach`: "帮我做一个关于 AI 编程助手的内部培训 PPT"
-- 测试 `tmux-claude-coord`: "帮我在这个项目建一个大总管，协调多个 Claude Code 会话"
+- 测试 `tmux-claude-coord`: "查看全局看板，再把指定的两个项目接入全局大总管"
+- 测试 `coord-ops`: "给这个大总管做一次停滞与 429 恢复检查，只报告候选"
+- 测试 `coord-meta`: "按项目优先级和实际交付证据生成今天的 coord 经营日报"
 
 ## 项目结构
 
@@ -103,6 +110,8 @@ skills/
 
 | 日期 | Skill | 更新内容 |
 |------|-------|---------|
+| 2026-12-18 | tmux-claude-coord | aias/dev 自用融合：规约软链+manifest 漂移检测、aias 看板指针（state/board.md 为准）、spawn 强围栏（--allow-test/--allow-cmd）、inbox 一等通道+滞留检测、deliver.py 摘要绑定两阶段交付、onboard --dev 验收层（分流/三层验证/双谱系）；回归 168 项断言双 bash 通过 |
+| 2026-11-22 | tmux-claude-coord / coord-ops / coord-meta | 核心补唯一机读 handoff、代际 fencing、短启动、策略与迁移/对账/锁；新增独立运行恢复层和跨项目经营层。核心 113 项、ops/meta 各 21 项断言双 bash 通过 |
 | 2026-11-09 | tmux-claude-coord | v1.0.2：upgrade/succeed 升级与接班通道、coord.local 私有条款、spawn --timeout/--recheck、tmux 精确匹配与 & 渲染修复；37 项夹具断言双 bash 通过 |
 | 2026-11-05 | tmux-claude-coord | v1.0.1：无人值守纪律（coord/worker 禁交互弹窗）+ 入口会话 idle 订阅与死锁探测（三次弹窗卡死实证后立规） |
 | 2026-11-02 | tmux-claude-coord | v1.0.0 新增：tmux 工作区 + coord 大总管初始化、ready 握手验证与多会话运行规约 |
@@ -150,4 +159,4 @@ MIT
 
 **维护者**: Joe  
 **创建时间**: 2024-12  
-**最后更新**: 2026-09-29
+**最后更新**: 2026-11-22
