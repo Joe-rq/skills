@@ -77,3 +77,23 @@
 
 - coord-meta：21 项断言，bash 5.2.37 与 /bin/bash 3.2.57 各跑一遍；覆盖全局优先级切换、决策重放、证据账冲突、日报与 webhook SHA 门。
 - 真实 webhook 未测；全局队列与日报只完成隔离脚本验证。
+
+## 2026-12-18 批次：aias/dev 融合（自用版）
+
+范围：只服务本人使用，不考虑技能售卖与平台发布约束；形态为核心包内加适配层模板/脚本，不拆 SKU。依据：scientific-harness 2026-12-14/15 共 6 代 coord、11 个 worker 的 `.aiw` 实证记录（79 份 inbox、11 份 brief、垫片启动器与三份手写 deliver.py）。
+
+### Deviations
+
+1. **状态真相源定为 `state/board.md`，`.aiw/board.md` 退化为指针。** sci 项目在 `state/board.md` 上持续更新而 `.aiw/board.md` 已冻结；检测到 `.42cog/intent.md` 时渲染 board-pointer 模板，只保留 Worker 登记与重资源区（doctor 的看板解析依赖登记区）。`state/` 本身不软链、不进 manifest——它是状态不是规约，且指针已写明经 `.aiw/source.txt` 定位主仓路径。
+2. **inbox 定为一等通道，ListAgents/SendMessage 降为可选加速。** tmux 拉起的 worker 结构上拿不到原生传话工具，多份 inbox 明说不可用后回退写文件；合同继续写「优先原生」只会让每代重复试错。领取状态以文件首行 `AIW_INBOX: pending/read` 为准，doctor 对超 24 小时 pending 报 FINDING。
+3. **spawn 强围栏按 brief 声明启用，不加参数保持原行为。** `--allow-test` / `--allow-cmd` 翻译成 `--tools` + `--allowedTools`（含只读 git/pwd/ls 基础集）；coord 本身不加围栏，它要能调用 spawn/heavy/deliver。
+4. **规约用软链不用拷贝。** 拷贝版在 sci 已漂移（手写 baseline.sha256 对主仓漂移 13/34 条）；软链后真相源唯一，manifest 只锚定接入时刻哈希，doctor 报漂移而不自动刷新——刷新需人确认规约变更是意图内的。
+5. **dev-launch 只借验收层，不搬流水线本体。** 确定性分流的「停下等 人拍板」与无人值守纪律冲突，本层只写进 coord 私有条款；双谱系评审归全局/coord 组织、配置落 `.aiw/review.md`，不进 worker。
+6. **coord-ops / coord-第三方 维持实验性可选层，本批不扩也不下线。** sci 实证零使用痕迹（无 `.aiw/ops/`、证据账两文件 0 行）；待后续真实项目验证后再决定去留。
+7. **磁盘守卫只警告不阻断。** 参考技能在 >80% 时阻断，但本机当前 94% 会挡住一切接入；改为打印警告，由人决定是否先清理。
+
+### 验证记录
+
+- 先冻结存量基线（`d79da06`，136 通过），再逐批提交：软链+manifest →144、看板指针 →146、spawn 围栏 →154、inbox 一等通道 →157、deliver.py →161、--dev 层 →168；每批 bash 与 /bin/bash 3.2 双跑。
+- 过程中抓到一个真 bug：UTF-8 locale 下 `$fence_note；` 的变量名会吞全角标点字节导致未绑定变量（已用 `${fence_note}` 花括号形式修复并留夹具）。
+- 真实 tmux + 真 claude 的 E2E 仍未补（回归用假 claude）；sci 存量 `.aiw` 未回写迁移，下个真实项目接入时观察软链、manifest 与滞留检测的实际表现。

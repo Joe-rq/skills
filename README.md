@@ -110,6 +110,7 @@ skills/
 
 | 日期 | Skill | 更新内容 |
 |------|-------|---------|
+| 2026-12-18 | tmux-claude-coord | aias/dev 自用融合：规约软链+manifest 漂移检测、aias 看板指针（state/board.md 为准）、spawn 强围栏（--allow-test/--allow-cmd）、inbox 一等通道+滞留检测、deliver.py 摘要绑定两阶段交付、onboard --dev 验收层（分流/三层验证/双谱系）；回归 168 项断言双 bash 通过 |
 | 2026-11-22 | tmux-claude-coord / coord-ops / coord-meta | 核心补唯一机读 handoff、代际 fencing、短启动、策略与迁移/对账/锁；新增独立运行恢复层和跨项目经营层。核心 113 项、ops/meta 各 21 项断言双 bash 通过 |
 | 2026-11-09 | tmux-claude-coord | v1.0.2：upgrade/succeed 升级与接班通道、coord.local 私有条款、spawn --timeout/--recheck、tmux 精确匹配与 & 渲染修复；37 项夹具断言双 bash 通过 |
 | 2026-11-05 | tmux-claude-coord | v1.0.1：无人值守纪律（coord/worker 禁交互弹窗）+ 入口会话 idle 订阅与死锁探测（三次弹窗卡死实证后立规） |
