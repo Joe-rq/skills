@@ -623,6 +623,56 @@ case_fence() {
   check '非法模块不建窗口' test -z "$(aiw_window_id aiw fw2)"
 }
 
+# ── 用例 18：deliver.py 摘要绑定两阶段交付 ───────────────────────
+case_deliver() {
+  if ! command -v python3 >/dev/null 2>&1; then bad 'deliver 夹具需要 python3'; return; fi
+  local src="$SB/deliver-src" bare="$SB/deliver-remote.git" ev="$SB/deliver-ev"
+  local base_sha tree_sha msg_sha head_sha
+  mkdir -p "$src" "$ev"
+  git init -q --bare "$bare"
+  git -C "$src" init -q
+  git -C "$src" config user.name fixture
+  git -C "$src" config user.email fixture@users.noreply.github.com
+  git -C "$src" config commit.gpgsign false
+  printf 'base\n' > "$src/base.txt"
+  git -C "$src" add base.txt
+  git -C "$src" -c commit.gpgsign=false commit -qm base
+  git -C "$src" remote add origin "$bare"
+  git -C "$src" push -q origin HEAD:main
+  base_sha="$(git -C "$src" rev-parse HEAD)"
+  git -C "$src" checkout -qb feat-x
+  printf 'print(1)\n' > "$src/app.py"
+  git -C "$src" add app.py
+  printf 'feat: 测试提交\n\n正文\n' > "$ev/commit.txt"
+  printf 'app.py\n' > "$ev/candidate.txt"
+  tree_sha="$(git -C "$src" write-tree)"
+  msg_sha="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$ev/commit.txt")"
+  printf '{"msg": "%s", "tree": "%s"}\n' "$msg_sha" "$tree_sha" > "$ev/approved.json"
+  printf 'tamper\n' >> "$src/app.py"
+  if (cd "$src" && python3 "$SKILL/scripts/deliver.py" --repo "$src" --branch feat-x \
+      --base "$base_sha" --remote "$bare" --evidence "$ev" commit > "$SB/deliver-tamper.out" 2>&1); then
+    bad '篡改后 deliver 应拒绝'
+  else
+    ok '篡改后 deliver 拒绝提交'
+  fi
+  git -C "$src" checkout -- app.py
+  if (cd "$src" && python3 "$SKILL/scripts/deliver.py" --repo "$src" --branch feat-x \
+      --base "$base_sha" --remote "$bare" --evidence "$ev" commit > "$SB/deliver-commit.out" 2>&1); then
+    ok 'deliver commit 成功'
+  else
+    cat "$SB/deliver-commit.out"; bad 'deliver commit 成功'; return
+  fi
+  head_sha="$(git -C "$src" rev-parse HEAD)"
+  printf '%s\n' "$head_sha" > "$ev/validated-sha"
+  if (cd "$src" && python3 "$SKILL/scripts/deliver.py" --repo "$src" --branch feat-x \
+      --base "$base_sha" --remote "$bare" --evidence "$ev" push > "$SB/deliver-push.out" 2>&1); then
+    ok 'deliver push 成功'
+  else
+    cat "$SB/deliver-push.out"; bad 'deliver push 成功'; return
+  fi
+  assert_eq '远端分支指向新提交' "$(git -C "$bare" rev-parse refs/heads/feat-x)" "$head_sha"
+}
+
 run_case 1 case_amp
 run_case 2 case_exact_session
 run_case 3 case_reuse_reference
@@ -639,6 +689,7 @@ run_case 13 case_doctor
 run_case 14 case_migrate_handoff
 run_case 15 case_policy
 run_case 17 case_fence
+run_case 18 case_deliver
 . "$HERE/global.sh"
 
 say ''
