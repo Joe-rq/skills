@@ -29,6 +29,7 @@
 - `policy.md`：用户确认的偏好、模型回退边界和意外矩阵；只增不改默认生成，升级不覆盖。
 - `handoffs/<worker>.md`：手上是什么、做到哪、证据、下一步、是否持有资源。顶部维护 `AIW_COORD_GENERATION` / `AIW_TASK_ID` / `AIW_ATTEMPT_ID`；当前下一步只放在一对 `AIW_NEXT_BEGIN` / `AIW_NEXT_END` 内，更新时替换块内内容，不再追加第二个当前块。历史记录可保留在块外。
 - `briefs/<worker>.md`：一次任务的完整交代；已完成的 brief 不静默改写。
+- `inbox/<文件>.md`：会话间工单与报告的投递队列，首行 `AIW_INBOX: pending` / `read` 标记状态；它只是传输层，当前状态仍以 handoff 为准。
 - `workspace.md`：稳定身份与当前 coord 窗口/会话名/代数；由 `succeed.sh` 维护，spawn 据此找当前 coord。
 - `coord.local.md` / `worker.local.md`：项目私有条款，启动时附加在对应合同之后；升级脚本永不覆盖。
 
@@ -57,10 +58,10 @@ bash "{{SKILL_DIR}}/scripts/spawn.sh" \
 
 ## 五、会话间传话
 
-- 优先使用当前 Claude Code 实际可用的 `ListAgents` / `SendMessage`。你是 `{{COORD_NAME}}`，worker 名是 `{{SESSION}}-<worker>`；目标名以最近一次 `ListAgents` 为准。
+- 一等通道是 `.aiw/inbox/` 文件队列：工单和报告各写一个独立文件，首行写 `AIW_INBOX: pending`；领取方处理完把首行改成 `AIW_INBOX: read`。doctor 会把超过 24 小时仍是 `pending` 的文件报为 `FINDING inbox-stale`。
+- `ListAgents` / `SendMessage` 仅在当前宿主实际可用时作为可选加速通道（目标名以最近一次 `ListAgents` 为准）；tmux 里拉起的会话结构上常拿不到这两个工具，不要先试错再回退，直接写 inbox 并在汇报里给出路径。不要向 coord 的 TTY 粘贴文字来抢用户输入。
 - 不用循环轮询或反复问「做完了吗」。需要空闲通知时使用一次性的 `notify_when_idle`。
-- 发送成功只代表送达会话，不代表模型已读或同意；沉默不是承诺。关键状态同时写 handoff / 报告。
-- 原生传话不可用时，把消息写成 `.aiw/inbox/` 中的独立文件，在下一次汇报给出路径。不要向 coord 的 TTY 粘贴文字来抢用户输入。
+- 发送成功只代表送达会话，不代表模型已读或同意；沉默不是承诺。关键状态同时写 handoff / 报告，领取回执以 inbox 首行状态为准。
 
 ## 六、每台机器同一时刻只许一处重活
 

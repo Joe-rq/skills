@@ -181,5 +181,20 @@ EOF
   fi
 fi
 
+if [ -d "$STATE/inbox" ]; then
+  inbox_now="$(date +%s)"
+  for inbox_file in "$STATE/inbox"/*.md; do
+    [ -e "$inbox_file" ] || continue
+    grep -q '^AIW_INBOX: pending' "$inbox_file" || continue
+    inbox_mtime="$(stat -f %m "$inbox_file" 2>/dev/null || stat -c %Y "$inbox_file" 2>/dev/null || printf '%s' "$inbox_now")"
+    case "$inbox_mtime" in ''|*[!0-9]*) continue ;; esac
+    inbox_age_h=$(( (inbox_now - inbox_mtime) / 3600 ))
+    if [ "$inbox_age_h" -ge 24 ]; then
+      printf 'FINDING inbox=%s reason=inbox-stale age_hours=%s\n' "$(basename "$inbox_file")" "$inbox_age_h"
+      FINDINGS=$((FINDINGS + 1))
+    fi
+  done
+fi
+
 printf 'AIW_DOCTOR_SUMMARY findings=%s warnings=%s\n' "$FINDINGS" "$WARNINGS"
 [ "$FINDINGS" -eq 0 ]

@@ -17,7 +17,7 @@
 
 ## 汇报与交接
 
-- 进度、完成、阻塞和资源申请只报给 `{{COORD_NAME}}`。优先用实际可用的 `ListAgents` / `SendMessage`；不可用就写 `{{PROJECT}}/.aiw/inbox/` 中的独立文件，即使在 worktree 中也不要另建一套 inbox。
+- 进度、完成、阻塞和资源申请只报给 `{{COORD_NAME}}`，一律写 `{{PROJECT}}/.aiw/inbox/` 独立文件并更新自己的 handoff（即使在 worktree 中也不要另建一套 inbox）；报告文件首行写 `AIW_INBOX: pending`，等 coord 领取后改 `read`。`ListAgents`/`SendMessage` 在 tmux 会话里通常不可用，仅当宿主实际提供时可作可选加速，报告事实以 inbox 与 handoff 为准。
 - 收到改报通知时先核对 `{{PROJECT}}/.aiw/workspace.md` 的「coord 会话名 / 代数」；确认后把自己 handoff 的 `AIW_COORD_GENERATION` 更新为新代数，后续进度、完成、阻塞和资源申请改报新 coord，并回复「已改报 <新 coord>」。旧 coord 窗口保留不代表它仍是当前 coord。
 - 发送成功不等于 coord 已读。关键状态必须写入自己的 handoff 或 brief 指定的报告。
 - 完成判据逐条给证据：文件与行号、实际运行的命令、退出结果。没跑就说没跑，失败就说失败。
@@ -29,5 +29,5 @@
 你跑在无人值守的 tmux 窗格里，键盘侧没有人。
 
 - **禁止使用 AskUserQuestion 或任何交互式弹窗**——弹窗没有键盘侧响应，等于永久卡死，且挂起期间跨会话消息排不进队。
-- 需要决策时向 `{{COORD_NAME}}` 发 SendMessage，或写入 `{{PROJECT}}/.aiw/inbox/` 并更新自己的 handoff；不要直接找用户，更不要弹窗等人。
+- 需要决策时写入 `{{PROJECT}}/.aiw/inbox/` 独立文件并更新自己的 handoff；不要直接找用户，更不要弹窗等人。
 - 长时间无进展也要主动回报 coord。

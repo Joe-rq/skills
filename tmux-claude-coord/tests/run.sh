@@ -519,6 +519,15 @@ case_doctor() {
   fi
   AIW_HEAVY_LOCK="$SB/no-heavy" "$TEST_BASH" "$SKILL/scripts/doctor.sh" --project "$PROJECT" > "$SB/stale-lock.out" 2>&1 || true
   assert_contains "$SB/stale-lock.out" 'STALE_LOCK_CANDIDATE worker=w1' '当前项目死 worker 的锁只列为核查候选'
+  printf 'AIW_INBOX: pending\n# 工单\n' > "$PROJECT/.aiw/inbox/old-ticket.md"
+  touch -t 202001010000 "$PROJECT/.aiw/inbox/old-ticket.md"
+  printf 'AIW_INBOX: pending\n# 工单\n' > "$PROJECT/.aiw/inbox/fresh-ticket.md"
+  AIW_HEAVY_LOCK="$SB/no-heavy" "$TEST_BASH" "$SKILL/scripts/doctor.sh" --project "$PROJECT" > "$SB/inbox.out" 2>&1 || true
+  assert_contains "$SB/inbox.out" 'FINDING inbox=old-ticket.md reason=inbox-stale' '超时未读工单报 stale'
+  assert_not_contains "$SB/inbox.out" 'inbox=fresh-ticket.md' '新鲜工单不误报'
+  sed -i '' -e 's/^AIW_INBOX: pending/AIW_INBOX: read/' "$PROJECT/.aiw/inbox/old-ticket.md"
+  AIW_HEAVY_LOCK="$SB/no-heavy" "$TEST_BASH" "$SKILL/scripts/doctor.sh" --project "$PROJECT" > "$SB/inbox-read.out" 2>&1 || true
+  assert_not_contains "$SB/inbox-read.out" 'inbox=old-ticket.md' '已读工单不再报 stale'
 }
 
 # ── 用例 14：handoff 迁移预览、备份与整批拒绝 ────────────────────
