@@ -70,5 +70,18 @@ case_global() {
   assert_contains "$SB/drift.out" 'FAILED' '漂移输出可见'
   assert_contains "$stree/.aiw/board.md" 'state/board.md' 'aias 项目看板为指针'
   assert_contains "$stree/.aiw/board.md" '## Worker 登记' '指针看板保留 worker 登记'
+  new_project "dev repo"
+  git -C "$PROJECT" init -q
+  git -C "$PROJECT" -c user.name=fixture -c user.email=test@example.invalid -c commit.gpgsign=false commit -qm base --allow-empty
+  if ! bash "$entry" onboard "$PROJECT" --name dev --dev --timeout 6 > "$SB/dev.out" 2>&1; then cat "$SB/dev.out"; bad 'dev 项目接入'; return; fi
+  dtree="$(cd "$SB/trees/aiw-dev-coord/dev repo" && pwd -P)"
+  check 'dev 层生成 coord 私有条款' test -f "$dtree/.aiw/coord.local.md"
+  check 'dev 层生成 worker 私有条款' test -f "$dtree/.aiw/worker.local.md"
+  check 'dev 层生成评审配置' test -f "$dtree/.aiw/review.md"
+  assert_contains "$dtree/.aiw/coord.local.md" '三层验证' 'coord 私有条款含三层验证'
+  assert_contains "$dtree/.aiw/review.md" '双谱系' '评审配置就位'
+  printf '用户自改\n' >> "$dtree/.aiw/review.md"
+  check '重复接入 dev 不覆盖评审配置' bash "$entry" onboard "$PROJECT" --name dev --dev --timeout 6
+  assert_contains "$dtree/.aiw/review.md" '用户自改' '评审配置保留用户修改'
 }
 run_case 16 case_global

@@ -1,5 +1,6 @@
 """全局入口。projects.tsv 沿用 coord-meta 的格式，实时读取换班后的窗口。"""
 import argparse
+import datetime
 import fcntl
 import os
 from pathlib import Path
@@ -159,6 +160,29 @@ def link_specs(root, source, exclude):
         print("规约软链", " ".join(linked), "（真相源在主仓，勿改工作树副本）")
 
 
+DEV_TEMPLATES = (("coord-dev.md", "coord.local.md"),
+                 ("worker-dev.md", "worker.local.md"),
+                 ("review.md", "review.md"))
+
+
+def render_dev(state, root, session):
+    subs = {"{{PROJECT}}": str(root), "{{SESSION}}": session,
+            "{{COORD_NAME}}": session + "-coord", "{{SKILL_DIR}}": str(CORE),
+            "{{DATE}}": datetime.date.today().isoformat()}
+    for tpl_name, out_name in DEV_TEMPLATES:
+        tpl = CORE / "templates" / tpl_name
+        require(tpl.is_file(), "技能模板缺失：" + str(tpl))
+        text = tpl.read_text(encoding="utf-8")
+        for key, value in subs.items():
+            text = text.replace(key, value)
+        out = state / out_name
+        if out.exists():
+            print("沿用已有", out)
+        else:
+            write_new(out, text)
+            print("建", out)
+
+
 def onboard(args):
     source = args.project.expanduser().resolve(strict=True)
     require(source.is_dir() and source != HUB, "请指定有效项目目录")
@@ -205,7 +229,17 @@ def onboard(args):
         elif (path/".aiw/source.txt").is_file():
             require((path/".aiw/source.txt").read_text().rstrip("\n") != str(source),
                     f"主仓已接入 {session_id}")
+    probe = root if root.exists() else next((p for p in root.parents if p.exists()), source)
+    try:
+        usage = shutil.disk_usage(probe)
+        disk_pct = usage.used * 100 // usage.total if usage.total else 0
+    except OSError:
+        disk_pct = 0
+    if disk_pct > 80:
+        print(f"注意：磁盘使用率 {disk_pct}%（>80%），接入前建议先清理大户，本次不阻断。")
     print("仅登记" if args.adopt else "接入", source, "→", root, session, "优先级", priority, flush=True)
+    if getattr(args, "dev", False):
+        print("dev 层：将生成 .aiw/coord.local.md、.aiw/worker.local.md、.aiw/review.md（已存在则保留）")
     if args.command == "plan":
         return
     if not args.adopt:
@@ -233,6 +267,8 @@ def onboard(args):
             link_specs(root, source, exclude)
         subprocess.run(["bash", CORE/"scripts/manifest.sh", "write",
                         "--project", str(root), "--source", str(source)], check=True)
+        if getattr(args, "dev", False):
+            render_dev(state, root, session)
         write_new(state/"onboard.md", f"""# 项目开工单 · {session}
 
 主目录 {source}
@@ -264,6 +300,7 @@ def main():
             sub.add_argument("--name")
             sub.add_argument("--priority", type=int)
             sub.add_argument("--adopt", action="store_true")
+            sub.add_argument("--dev", action="store_true")
     args = parser.parse_args()
     os.environ.update(AIW_META_HOME=str(HOME), AIW_COORD_HOME=str(CORE), AIW_OPS_HOME=str(OPS.parent))
     os.umask(0o077)
