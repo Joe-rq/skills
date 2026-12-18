@@ -153,5 +153,33 @@ else
   fi
 fi
 
+MANIFEST="$STATE/manifest.sha256"
+if [ -f "$MANIFEST" ] && [ -s "$MANIFEST" ]; then
+  if command -v shasum >/dev/null 2>&1; then
+    printf 'AIW_DOCTOR_SPEC manifest=present\n'
+    drift_out="$(cd "$PROJECT" && shasum -a 256 -c ".aiw/manifest.sha256" 2>&1 || true)"
+    while IFS= read -r line; do
+      case "$line" in
+        *': FAILED'*)
+          rel="${line%: FAILED}"
+          printf 'FINDING spec=%s reason=manifest-drift\n' "$rel"
+          FINDINGS=$((FINDINGS + 1))
+          ;;
+        'shasum: '*': No such file'*' directory')
+          rel="${line#shasum: }"
+          rel="${rel%%: No such file*}"
+          printf 'FINDING spec=%s reason=manifest-drift\n' "$rel"
+          FINDINGS=$((FINDINGS + 1))
+          ;;
+      esac
+    done <<EOF
+$drift_out
+EOF
+  else
+    printf 'WARNING spec=manifest-unchecked reason=shasum-missing\n'
+    WARNINGS=$((WARNINGS + 1))
+  fi
+fi
+
 printf 'AIW_DOCTOR_SUMMARY findings=%s warnings=%s\n' "$FINDINGS" "$WARNINGS"
 [ "$FINDINGS" -eq 0 ]

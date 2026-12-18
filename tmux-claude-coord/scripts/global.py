@@ -134,6 +134,31 @@ def launch(root, session, timeout):
     print("核验通过", live(root, session))
 
 
+SPEC_RELS = ("CLAUDE.md", "AGENTS.md", ".42cog", "specs")
+
+
+def link_specs(root, source, exclude):
+    """把主仓未跟踪的规约软链进隔离工作树：真相源在主仓，工作树只借道读取。"""
+    linked = []
+    for rel in SPEC_RELS:
+        origin = source / rel
+        target = root / rel
+        if not origin.exists() and not origin.is_symlink():
+            continue
+        if target.exists() or target.is_symlink():
+            continue
+        if git(source, "ls-tree", "--name-only", "HEAD", "--", rel):
+            continue  # 已跟踪文件应已检出；缺失是删除现场，不用软链掩盖
+        target.symlink_to(origin)
+        linked.append(rel)
+        pattern = "/" + rel + "\n"
+        if pattern.strip() not in exclude.read_text():
+            with exclude.open("a") as out:
+                out.write(pattern)
+    if linked:
+        print("规约软链", " ".join(linked), "（真相源在主仓，勿改工作树副本）")
+
+
 def onboard(args):
     source = args.project.expanduser().resolve(strict=True)
     require(source.is_dir() and source != HUB, "请指定有效项目目录")
@@ -205,6 +230,9 @@ def onboard(args):
                 exclude.parent.mkdir(parents=True, exist_ok=True)
                 with exclude.open("a") as out:
                     out.write("\n/.aiw/\n")
+            link_specs(root, source, exclude)
+        subprocess.run(["bash", CORE/"scripts/manifest.sh", "write",
+                        "--project", str(root), "--source", str(source)], check=True)
         write_new(state/"onboard.md", f"""# 项目开工单 · {session}
 
 主目录 {source}

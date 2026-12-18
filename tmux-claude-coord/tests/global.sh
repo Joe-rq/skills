@@ -49,5 +49,24 @@ case_global() {
   printf '%s\taiw-missing\t90\ttest\n' "$SB/missing" >> "$SB/meta/projects.tsv"
   if bash "$entry" watchdog > "$SB/watch" 2>&1; then bad '失联应标记'; fi
   assert_contains "$SB/watch" 'AIW_DOCTOR_COORD session=aiw-two' '单项目目录失联不影响后续巡检'
+  new_project "spec repo"
+  spec_src="$PROJECT"
+  git -C "$spec_src" init -q
+  git -C "$spec_src" -c user.name=fixture -c user.email=test@example.invalid -c commit.gpgsign=false commit -qm base --allow-empty
+  printf '规约正文\n' > "$spec_src/CLAUDE.md"
+  mkdir -p "$spec_src/.42cog"
+  printf '收敛方向\n' > "$spec_src/.42cog/intent.md"
+  if ! bash "$entry" onboard "$spec_src" --name spec --timeout 6 > "$SB/spec.out" 2>&1; then cat "$SB/spec.out"; bad '规约项目接入'; return; fi
+  stree="$(cd "$SB/trees/aiw-spec-coord/spec repo" && pwd -P)"
+  check '规约软链入树' test -L "$stree/CLAUDE.md"
+  check '规约目录软链入树' test -L "$stree/.42cog"
+  assert_eq '软链读到主仓规约' "$(cat "$stree/CLAUDE.md")" '规约正文'
+  check 'manifest 已生成' test -s "$stree/.aiw/manifest.sha256"
+  assert_contains "$stree/.aiw/manifest.sha256" 'CLAUDE.md' 'manifest 含规约条目'
+  assert_eq '软链已排除不污染状态' "$(git -C "$stree" status --porcelain)" ''
+  check 'manifest 接入时校验通过' bash "$SKILL/scripts/manifest.sh" check --project "$stree"
+  printf '被改过\n' >> "$spec_src/CLAUDE.md"
+  if bash "$SKILL/scripts/manifest.sh" check --project "$stree" > "$SB/drift.out" 2>&1; then bad '规约漂移应检出'; fi
+  assert_contains "$SB/drift.out" 'FAILED' '漂移输出可见'
 }
 run_case 16 case_global
