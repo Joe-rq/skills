@@ -1,162 +1,162 @@
-# My Claude Skills
+# Skills
 
-个人在用的 [Claude Skills](https://support.claude.com/en/articles/12512176-what-are-skills) 集合，用于扩展 Claude 在特定领域的专业能力。
+个人在用的 [Agent Skills](https://support.claude.com/en/articles/12512176-what-are-skills) 集合。技能正文是中文，下面的安装命令可以直接复制。
 
-## Skills 列表
+Eight personal skills for coding agents. They cover software design review, product-opportunity research, Git collaboration, content-first presentations, the [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid) ASCII renderer, and a local tmux coordinator for several Claude Code projects.
 
-| Skill | 描述 | 语言 | 亮点 |
-|-------|------|------|------|
-| **adaptive-team-research** | 自适应多智能体研究团队：三种协作模式 × 三轮工作流（事实→辩论→共识） | 中文 | ✅ 三模式自动选择（集中/领域主导/对等）<br>✅ 结构化事实→辩论→共识工作流<br>✅ 投票矩阵 + Critic 升级机制<br>✅ 评测驱动优化（delta +87.5%） |
-| **product-opportunity-research** | 多智能体产品机会深度研究：6 Agent 独立分析→交叉质询→总控裁决，产出机会地图+路线图+商业打包策略 | 中文 | ✅ 6 专业 Agent 并行<br>✅ 11 维量化评分<br>✅ 三圈交集优先级<br>✅ 0-36 月产品路线图 |
-| **git-collaboration** | Git 协作工作流专家技能，覆盖 Fork + Feature Branch + Pull Request 模式 | 中文 | ✅ Fork + Feature Branch + PR 标准流程<br>✅ 7 步标准工作流 + 提交规范<br>✅ 7 个常见问题速查<br>✅ 分支管理 + 协作最佳实践 |
-| **mermaid-ascii-renderer** | beautiful-mermaid ASCII/Unicode 渲染系统完整指南 | 中文 | ✅ 支持 5 种图表类型<br>✅ 详细的 API 文档<br>✅ 故障排查决策树<br>✅ 扩展开发指南 |
-| **ppt-methodology-coach** | PPT 内容优先方法论：先内容后设计的六阶段引导式工作流 | 中文 | ✅ 六阶段递进（定目的→文字稿→定风格→素材→输出）<br>✅ 理解型/说服型二分 + 结构风格对照<br>✅ 每阶段退出标准与用户确认门禁<br>✅ 附三审检查清单 |
-| **tmux-claude-coord** | 全局项目大总管，统一接入多个项目并跟踪各项目会话 | 中文 | 独立工作树、跨项目优先级、就绪握手、换班与全局巡检 |
-| **coord-ops** | 可选运行恢复层：429 退避、外部只读 watchdog、带 decision/attempt 的 ready queue | 中文 | ✅ 到期只给恢复候选，不自动重启/换模型<br>✅ 一次性或显式前台巡查，不装守护进程<br>✅ 队列不自动派工，ack 绑定真实 ready 握手 |
-| **coord-meta** | 可选跨项目经营层：全局优先级、版本化决策、证据账、经营日报与显式 webhook | 中文 | ✅ 按交付/介入/恢复/成本衡量，不看在线时长<br>✅ 证据事件带 SHA-256 且幂等<br>✅ webhook 绑定报告 SHA，测试不发真实请求 |
+Repository: [Joe-rq/skills](https://github.com/Joe-rq/skills)
 
-## 快速开始
+## Who they are for
 
-### 安装 Skills
+- People who already use Claude Code, Cursor, Codex, or another agent the [skills CLI](https://github.com/vercel-labs/skills) can install into.
+- Reviewers and product folks who want a fixed multi-agent workflow (facts, then challenge, then a decision) instead of one long prompt.
+- Anyone handing work through fork, feature branch, and pull request, or planning a deck before touching visuals.
+- Someone running more than one local project who wants a single tmux entry point, a board, and an evidence trail.
 
-**方式一：`npx skills` 安装（推荐）**
+`tmux-claude-coord`, `coord-ops`, and `coord-meta` are local Claude Code skills. They shell out to `~/.claude/skills/<name>/scripts/` and expect tmux on the machine. The other five are instruction skills: the agent reads `SKILL.md` and follows it.
+
+## Install
+
+Requires Node.js >= 22.20 and `npx`. The installer is the open-source [`skills` CLI](https://github.com/vercel-labs/skills). This is the 30-second path for Claude Code:
 
 ```bash
-# 安装全部 skills
-npx skills add joe/skills --skill '*'
+# See the eight skills without installing
+npx skills add Joe-rq/skills --list
 
-# 或安装指定 skill
-npx skills add joe/skills --skill product-opportunity-research
-npx skills add joe/skills --skill adaptive-team-research
-npx skills add joe/skills --skill mermaid-ascii-renderer
-npx skills add joe/skills --skill git-collaboration
-npx skills add joe/skills --skill ppt-methodology-coach
-# 全局大总管需要同时安装以下三项
-npx skills add joe/skills --skill tmux-claude-coord
-npx skills add joe/skills --skill coord-ops
-npx skills add joe/skills --skill coord-meta
+# Install all of them for Claude Code, into ~/.claude/skills/
+npx skills add Joe-rq/skills --skill '*' -g -a claude-code -y
 ```
 
-**方式二：42plugin 安装**
+`-g` is user-wide. `-a claude-code` selects Claude Code. `-y` skips the confirmation prompt. The coord scripts look up that exact directory, so this is the command to copy.
+
+One skill:
 
 ```bash
-42plugin install joe/joe/product-opportunity-research
+npx skills add Joe-rq/skills --skill product-opportunity-research -g -a claude-code -y
 ```
 
-**方式三：手动安装**
+The same names work for any skill in the table below. For another agent, change the `-a` value (`cursor`, `codex`, and the rest are listed in the [supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) doc). Drop `-g` to install into the current project instead of your home directory. A project install does not put the coord scripts on `~/.claude/skills/`; copy those three directories there if you use them.
 
-将对应 skill 目录复制到 Claude Desktop 的 skills 目录：
+### 42plugin
+
+[活水插件](https://42plugin.com/docs/cli-git-install) can install this git repository directly. Log in first with `42plugin auth`. Installs are project-local unless you pass `--global`; use the global form for the coordinator skills because their scripts read from `~/.claude/skills/`.
 
 ```bash
-# macOS/Linux
-cp -r <skill-name> ~/.claude/skills/
+# User-wide install, required for the coordinator scripts
+42plugin install github.com/Joe-rq/skills --global
 
-# Windows
-xcopy <skill-name> %USERPROFILE%\.claude\skills\ /E /I
+# Or install one instruction skill into the current project
+42plugin install github.com/Joe-rq/skills/product-opportunity-research
 ```
 
-### 验证安装
+### Copy a directory
 
-重启 Claude Desktop 后，在对话中触发 skill：
+From the root of a cloned `Joe-rq/skills` checkout:
 
-- 测试 `mermaid-ascii-renderer`: "怎么用 beautiful-mermaid 生成 ASCII 图表？"
-- 测试 `adaptive-team-research`: "帮我多角度分析一下这个设计方案"
-- 测试 `product-opportunity-research`: "帮我做一个深度研究，主题是智能家居安全产品的市场机会"
-- 测试 `git-collaboration`: "帮我创建一个功能分支并提交代码"
-- 测试 `ppt-methodology-coach`: "帮我做一个关于 AI 编程助手的内部培训 PPT"
-- 测试 `tmux-claude-coord`: "查看全局看板，再把指定的两个项目接入全局大总管"
-- 测试 `coord-ops`: "给这个大总管做一次停滞与 429 恢复检查，只报告候选"
-- 测试 `coord-meta`: "按项目优先级和实际交付证据生成今天的 coord 经营日报"
-
-## 项目结构
-
-```
-skills/
-├── <skill-name>/              # 每个 skill 独立目录
-│   ├── SKILL.md              # 技能主体文档（必需）
-│   ├── README.md             # 目录导航（可选）
-│   ├── references/           # 详细参考文档（可选）
-│   │   ├── core-systems.md
-│   │   ├── diagrams.md
-│   │   └── ...
-│   └── assets/               # 资源文件（可选）
-├── README.md                 # 本文件
-└── .gitignore               # Git 忽略配置
+```bash
+mkdir -p ~/.claude/skills
+cp -R tmux-claude-coord coord-ops coord-meta ~/.claude/skills/
 ```
 
-## Skill 开发规范
+The coordinator skills require bash and tmux. On Windows, run the copy command in WSL/MSYS2 with both installed; native `cmd.exe` or PowerShell is not a supported coordinator runtime.
 
-### 文档结构
+## What's included
 
-每个 skill 应包含清晰的渐进式披露结构：
+| Skill | Version | Use it when you want |
+| --- | --- | --- |
+| [adaptive-team-research](adaptive-team-research/SKILL.md) | 1.5.0 | A design or architecture review. It picks centralized, domain-lead, or peer mode, then runs facts, debate, and consensus. Peer mode closes with a vote matrix. A Critic challenges the other roles and can escalate a finding. It stops for your confirmation before round 1. |
+| [product-opportunity-research](product-opportunity-research/SKILL.md) | 1.0.1 | A product-opportunity study. Six agents (user JTBD, workflow, tech feasibility, system integration, compliance, business) analyze independently, cross-examine, then score on 11 dimensions. Output is an opportunity map, a keep/watch/drop list, a 0–36 month roadmap, and packaging. |
+| [git-collaboration](git-collaboration/SKILL.md) | 1.0.0 | Fork, feature branch, and pull request. Includes the 7-step flow, commit types, branch rules, and 7 situations: behind upstream, a rejected push, conflicts, a committed secret, reading ahead/behind, undoing uncommitted or recent commits, and commits made on the wrong branch. |
+| [ppt-methodology-coach](ppt-methodology-coach/SKILL.md) | 1.0.0 | A deck planned content-first: purpose (understand vs persuade), a locked page outline, visual style, content / visual / experience review checklists, asset limits, then output format. Each phase waits for you. |
+| [mermaid-ascii-renderer](mermaid-ascii-renderer/SKILL.md) | 1.1.0 | An implementation guide for the beautiful-mermaid ASCII and Unicode renderer (flowchart, state, sequence, class, and ER): layout, routing, theming, and failure cases. |
+| [tmux-claude-coord](tmux-claude-coord/SKILL.md) | 2.0.0 | One global coordinator for several local projects: onboard, priority board, ready handshake, handoff, watchdog, and a daily report. Each project keeps its own coord, worktree, and board. |
+| [coord-ops](coord-ops/SKILL.md) | 0.1.0 | Optional recovery layer for the coordinator. Records 429 backoff, runs a read-only watchdog, and keeps a ready queue tied to a decision and attempt. It does not restart sessions, switch models, or install a daemon. |
+| [coord-meta](coord-meta/SKILL.md) | 0.1.0 | Optional cross-project layer. Versioned priority decisions, an evidence ledger (SHA-256, idempotent replay), a daily report, and a webhook you run yourself against that report's SHA. It counts delivery, intervention, recovery, and cost. |
 
-1. **SKILL.md** - 核心入口（<5k 字）
-   - 快速开始
-   - 核心 API
-   - 何时阅读参考文档
+Versions are the `metadata.version` (or top-level `version`) in each `SKILL.md`.
 
-2. **references/** - 详细参考（按需加载）
-   - 实现细节
-   - 故障排查
-   - 扩展指南
+Install `tmux-claude-coord` together with `coord-ops` and `coord-meta` when you want the global coordinator. The core skill points at the other two for priority changes, the evidence ledger, and the ready queue. `coord-meta` calls into `coord-ops` when it picks the next task. Either add-on can be skipped if you only want onboarding and the board.
 
-### 命名规范
+## Use
 
-- Skill 目录名：kebab-case（如 `mermaid-ascii-renderer`）
-- Frontmatter name：与目录名一致
-- 版本号：语义化版本（如 `1.0.0`）
+Start a new Claude Code session so it reads the skills you just installed.
 
-## 最近更新
+`ppt-methodology-coach`, `tmux-claude-coord`, `coord-ops`, and `coord-meta` set `user-invocable`, so you can call them as slash commands. The three coordinator skills also set `disable-model-invocation`, so a matching sentence does not start them on its own:
 
-| 日期 | Skill | 更新内容 |
-|------|-------|---------|
-| 2026-12-18 | tmux-claude-coord | aias/dev 自用融合：规约软链+manifest 漂移检测、aias 看板指针（state/board.md 为准）、spawn 强围栏（--allow-test/--allow-cmd）、inbox 一等通道+滞留检测、deliver.py 摘要绑定两阶段交付、onboard --dev 验收层（分流/三层验证/双谱系）；回归 168 项断言双 bash 通过 |
-| 2026-11-22 | tmux-claude-coord / coord-ops / coord-meta | 核心补唯一机读 handoff、代际 fencing、短启动、策略与迁移/对账/锁；新增独立运行恢复层和跨项目经营层。核心 113 项、ops/meta 各 21 项断言双 bash 通过 |
-| 2026-11-09 | tmux-claude-coord | v1.0.2：upgrade/succeed 升级与接班通道、coord.local 私有条款、spawn --timeout/--recheck、tmux 精确匹配与 & 渲染修复；37 项夹具断言双 bash 通过 |
-| 2026-11-05 | tmux-claude-coord | v1.0.1：无人值守纪律（coord/worker 禁交互弹窗）+ 入口会话 idle 订阅与死锁探测（三次弹窗卡死实证后立规） |
-| 2026-11-02 | tmux-claude-coord | v1.0.0 新增：tmux 工作区 + coord 大总管初始化、ready 握手验证与多会话运行规约 |
-| 2026-09-29 | ppt-methodology-coach | v1.0.0 新增：先内容后设计的六阶段 PPT 引导工作流 |
-| 2026-07-07 | git-collaboration | v1.0.0 新增：Fork + Feature Branch + Pull Request 协作工作流技能 |
-| 2026-03-18 | 全局 | 仓库重命名：my-claude-skills → skills，支持 `npx skills add joe/skills` 安装 |
-| 2026-03-13 | adaptive-team-research | v1.3.1 评测驱动优化：canvas 创建强制约束、行动计划负责角色必填、用户确认强制门禁 |
-| 2026-03-18 | product-opportunity-research | v1.0.1 发布：6 Agent 交叉质询框架 + 11 维评分 + 机会地图 + 0-36月路线图 |
-| 2026-02-27 | product-opportunity-research | 新增：6 Agent 多智能体产品机会深度研究框架 |
-| 2026-02-18 | 全局 | 项目审查优化：重命名 skills.md→SKILL.md、agent-skills-doc→docs/、README 增加语言列、frontmatter 标准化 |
-| 2026-02-18 | adaptive-team-research | 合并 multi-perspective-review 到 adaptive-team-research，三种模式做实差异化 |
-| 2026-01-30 | mermaid-ascii-renderer | 全面优化：范围与限制、API 细节、多图示例、故障决策树、扩展指南 |
-| 2026-01-30 | 全局 | 添加 .gitignore，忽略依赖和构建文件 |
-
-## 贡献指南
-
-欢迎提交改进：
-
-1. Fork 本仓库
-2. 创建 feature 分支
-3. 提交更改（遵循现有 commit 风格）
-4. 发起 Pull Request
-
-### Commit 风格
-
-```
-<类型>: <描述>
-
-docs: 更新文档
-feat: 新增功能
-fix: 修复问题
-chore: 维护任务
+```text
+/ppt-methodology-coach 帮我做一个关于 AI 编程助手的内部培训 PPT
+/tmux-claude-coord status
+/coord-ops --project /absolute/path/to/project --once
+/coord-meta report
 ```
 
-## 相关资源
+The other four trigger from the conversation when the request matches the skill description. Examples:
 
-- [Claude Skills 官方文档](https://support.claude.com/en/articles/12512176-what-are-skills)
-- [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid) - mermaid-ascii-renderer 基于的开源项目
+```text
+帮我多角度分析一下这个设计方案
+帮我做一个深度研究，主题是智能家居安全产品的市场机会
+帮我创建一个功能分支并提交代码
+怎么用 beautiful-mermaid 生成 ASCII 图表？
+```
+
+`tmux-claude-coord` entry points, from its `SKILL.md`, are `status`, `start`, `plan`, `onboard`, `watchdog`, `next`, and `report`. Run `status` first.
+
+## Repository layout
+
+```text
+.
+├── adaptive-team-research/     SKILL.md, references/, assets/
+├── product-opportunity-research/
+├── git-collaboration/          also has README.md and references/
+├── mermaid-ascii-renderer/     SKILL.md plus a reference set
+├── ppt-methodology-coach/
+├── tmux-claude-coord/          scripts/, templates/, tests/
+├── coord-ops/                  scripts/, tests/
+├── coord-meta/                 scripts/, tests/
+├── LICENSE
+└── README.md
+```
+
+Each skill is a directory with a `SKILL.md` entry file. `references/` holds the long-form material the skill tells the agent to open when needed. The coordinator skills keep their shell scripts next to `SKILL.md`.
+
+### Conventions for a new skill
+
+- Directory name in kebab-case, matching the frontmatter `name`.
+- `SKILL.md` is the entry. Keep the everyday path there, and put long reference material under `references/`.
+- Put the version in frontmatter as a semver string (`metadata.version`, or a top-level `version` as in `git-collaboration`).
+
+## Recent updates
+
+| Date | Skill | What changed |
+| --- | --- | --- |
+| 2026-12-18 | tmux-claude-coord | Convention symlinks and manifest drift checks, an aias board pointer (`state/board.md` is the source of truth on those projects), spawn fences (`--allow-test` / `--allow-cmd`), inbox as a first-class channel with stall detection, `deliver.py` two-phase delivery, and an `onboard --dev` acceptance layer. |
+| 2026-11-22 | tmux-claude-coord, coord-ops, coord-meta | Machine-readable handoff, generation fencing, short startup, policy, and migration / reconcile / lock support. Added the optional recovery layer and the cross-project operating layer. |
+| 2026-11-09 | tmux-claude-coord | v1.0.2. `upgrade` / `succeed`, private `coord.local` clauses, `spawn --timeout` / `--recheck`, tmux exact match, and an `&` rendering fix. |
+| 2026-11-05 | tmux-claude-coord | v1.0.1. Unattended discipline for coord and worker sessions, plus idle subscription and deadlock detection on the entry session. |
+| 2026-11-02 | tmux-claude-coord | v1.0.0. tmux workspace and coord init, ready handshake, multi-session rules. |
+| 2026-09-29 | ppt-methodology-coach | v1.0.0. Content-first presentation workflow. |
+| 2026-07-07 | git-collaboration | v1.0.0. Fork, feature branch, and pull request workflow. |
+| 2026-03-18 | repository | Renamed `my-claude-skills` to `skills`. Install from `Joe-rq/skills`. |
+| 2026-03-18 | product-opportunity-research | v1.0.1. Six-agent cross-examination, 11-dimension scores, opportunity map, 0–36 month roadmap. |
+| 2026-03-13 | adaptive-team-research | v1.3.1. Required canvas file, required owner on each action, and a hard stop until the user confirms the mode. Current version in `SKILL.md` is 1.5.0. |
+| 2026-02-27 | product-opportunity-research | First version of the six-agent study. |
+| 2026-02-18 | repository | Standardized on `SKILL.md` and frontmatter. |
+| 2026-02-18 | adaptive-team-research | Folded multi-perspective review into the three collaboration modes. |
+| 2026-01-30 | mermaid-ascii-renderer | Scope, API detail, examples, a failure decision tree, and an extension guide. |
+
+## Contributing
+
+1. Fork [Joe-rq/skills](https://github.com/Joe-rq/skills).
+2. Create a feature branch.
+3. Commit in the existing style: `docs:`, `feat:`, `fix:`, or `chore:`, then a short description.
+4. Open a pull request.
 
 ## License
 
-MIT
+[MIT](LICENSE). Copyright (c) 2024–2026 Joe.
 
----
+Maintainer: Joe. Collection started 2024-12. This README was updated 2026-12-20.
 
-**维护者**: Joe  
-**创建时间**: 2024-12  
-**最后更新**: 2026-11-22
+- [What are skills?](https://support.claude.com/en/articles/12512176-what-are-skills)
+- [skills CLI](https://github.com/vercel-labs/skills)
+- [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid), the project `mermaid-ascii-renderer` documents
