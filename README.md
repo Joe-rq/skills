@@ -17,7 +17,7 @@ Repository: [Joe-rq/skills](https://github.com/Joe-rq/skills)
 
 ## Install
 
-Requires Node.js and `npx`. The installer is the open-source [`skills` CLI](https://github.com/vercel-labs/skills). This is the 30-second path for Claude Code:
+Requires Node.js >= 22.20 and `npx`. The installer is the open-source [`skills` CLI](https://github.com/vercel-labs/skills). This is the 30-second path for Claude Code:
 
 ```bash
 # See the eight skills without installing
@@ -39,26 +39,26 @@ The same names work for any skill in the table below. For another agent, change 
 
 ### 42plugin
 
-[活水插件](https://42plugin.com/docs/cli-git-install) can install this git repository directly. Log in first with `42plugin auth`.
+[活水插件](https://42plugin.com/docs/cli-git-install) can install this git repository directly. Log in first with `42plugin auth`. Installs are project-local unless you pass `--global`; use the global form for the coordinator skills because their scripts read from `~/.claude/skills/`.
 
 ```bash
-42plugin install github.com/Joe-rq/skills
+# User-wide install, required for the coordinator scripts
+42plugin install github.com/Joe-rq/skills --global
+
+# Or install one instruction skill into the current project
 42plugin install github.com/Joe-rq/skills/product-opportunity-research
 ```
 
 ### Copy a directory
+
+From the root of a cloned `Joe-rq/skills` checkout:
 
 ```bash
 mkdir -p ~/.claude/skills
 cp -R tmux-claude-coord coord-ops coord-meta ~/.claude/skills/
 ```
 
-On Windows, include the skill name in the destination so the files stay inside their own folder:
-
-```bat
-mkdir %USERPROFILE%\.claude\skills\tmux-claude-coord
-xcopy tmux-claude-coord %USERPROFILE%\.claude\skills\tmux-claude-coord\ /E /I
-```
+The coordinator skills require bash and tmux. On Windows, run the copy command in WSL/MSYS2 with both installed; native `cmd.exe` or PowerShell is not a supported coordinator runtime.
 
 ## What's included
 
